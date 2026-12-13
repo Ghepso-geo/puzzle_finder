@@ -10,13 +10,14 @@
 <body>
 <header>
   <h1>Puzzle Finder</h1>
-  <button id="undo">↶ Annulla</button>
+  <div class="actions"><button id="refresh">⟳ Aggiorna app</button><button id="undo">↶ Annulla</button></div>
 </header>
 <main>
   <section class="bar">
     <select id="group" aria-label="Sezione"></select>
     <button id="add" aria-label="Nuova sezione">+</button>
     <button id="remove" aria-label="Elimina sezione">🗑</button>
+    <p id="sectionTime" class="hint total"></p>
   </section>
   <section>
     <h2>Lo spazio da riempire</h2>
@@ -35,10 +36,6 @@
     <p id="summary" class="hint"></p>
     <div id="results" aria-live="polite"></div>
     <p class="hint">L'ordine premia i pezzi con più probabilità di entrare per ogni secondo speso. Ogni rotazione compatibile conta come un tentativo. Le percentuali sono stime basate sulla sola geometria.</p>
-    <details class="times" hidden><summary>Tempi di prova</summary>
-      <label>Secondi per prendere e provare un pezzo <input id="tFirst" type="number" min="0.5" step="0.5" inputmode="decimal"></label>
-      <label>Secondi per ogni rotazione in più <input id="tExtra" type="number" min="0" step="0.5" inputmode="decimal"></label>
-    </details>
   </section>
   <section>
     <h2>Pezzi rimasti</h2>

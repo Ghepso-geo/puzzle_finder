@@ -44,6 +44,16 @@ const icon = (p, cls = "") =>
   `<svg class="piece ${cls}" viewBox="-55 -55 110 110" aria-hidden="true"><path d="${path(p,60,60)}"/></svg>`;
 const NAMES = { FFFF:"4 femmine", MFFF:"1 maschio", MMFF:"2 maschi vicini", MFMF:"2 maschi opposti", MMMF:"3 maschi", MMMM:"4 maschi" };
 const label = type => NAMES[type];
+// Arrotonda sempre per eccesso.
+function fmt(sec) {
+  sec = Math.ceil(sec);
+  if (sec < 60) return `${sec} s`;
+  const min = Math.ceil(sec / 60);
+  if (sec < 600) return sec % 60 ? `${Math.floor(sec/60)} min ${sec % 60} s` : `${min} min`;
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min/60)} h ${min % 60} min`;
+}
+const hist = () => group().kHist = group().kHist || [0,0,0,0];
 const num = x => (x*100).toFixed(1).replace(".", ",") + "%";
 
 function render() {
@@ -69,20 +79,21 @@ function render() {
   const total = TYPES.reduce((s,_,i) => s + counts()[i], 0);
   $("total").textContent = `${total} pezzi rimasti · ${g.found} trovati`;
 
-  const times = state.times = state.times || { first: 3, extra: 2 };
-  $("tFirst").value = times.first; $("tExtra").value = times.extra;
-  const rows = rank(counts(), state.sides, times);
+  const rows = rank(counts(), state.sides);
   const cand = rows.reduce((s,r) => s + r.count, 0);
-  const fmt = s => s < 90 ? `${Math.round(s)} secondi` : `${Math.round(s/60)} minuti`;
-  // I tempi di prova (times) restano nel codice con valori predefiniti e non sono modificabili dall'utente.
-  $("summary").textContent = rows.length ? `${cand} candidati su ${total} pezzi` : "";
+  $("summary").innerHTML = rows.length
+    ? `<b>Tempo medio per trovarlo: circa ${fmt(expectedTime(rows))}</b> (al massimo ${fmt(worstTime(rows))}) · ${cand} candidati su ${total} pezzi`
+    : "";
+  $("sectionTime").textContent = total
+    ? `Per completare questa sezione servono circa ${fmt(sectionTime(counts(), hist()))} (${total} pezzi, ${hist().reduce((a,b)=>a+b,0) >= 5 ? "in base ai tuoi spazi più frequenti" : "ipotizzando spazi con 2 lati vincolati"}).`
+    : "";
   $("results").innerHTML = rows.length ? rows.map((r,n) => `
     <article class="result">
       <span class="rank">${n+1}</span>
       <div class="info"><div class="name">${label(r.type)}</div>
         <div class="turns">${r.pl.map(p => icon(p,"small")).join("")}</div>
         <div class="meta">${r.count} pezzi · ${r.m} ${r.m === 1 ? "rotazione da provare" : "rotazioni da provare"} · ${num(r.each)} a pezzo · ${num(r.share)} la categoria</div>
-        <div class="meta time">⏱ circa ${fmt(r.count * r.cost)} per provarli tutti</div></div>
+        <div class="meta time">⏱ circa ${fmt(r.block)} per provarli tutti</div></div>
       <button class="found" data-found="${r.i}">Trovato</button>
     </article>`).join("")
     : `<p class="empty">${total ? "Nessun pezzo disponibile è compatibile. Controlla i lati o l'inventario." : "Inserisci le quantità dei pezzi nella sezione in basso."}</p>`;
@@ -96,7 +107,11 @@ document.addEventListener("click", e => {
     state.sides[d.side] = v === "" ? "M" : v === "M" ? "F" : "";
   });
   else if (d.d) change(() => counts()[d.i] = Math.max(0, counts()[d.i] + +d.d));
-  else if (d.found !== undefined) change(() => { counts()[d.found]--; group().found++; state.sides = ["","","",""]; });
+  else if (d.found !== undefined) change(() => {
+    const k = state.sides.filter(Boolean).length;
+    if (k) hist()[k-1]++;
+    counts()[d.found]--; group().found++; state.sides = ["","","",""];
+  });
   else if (b.id === "clear") change(() => state.sides = ["","","",""]);
   else if (b.id === "undo" && undo.length) { state = JSON.parse(undo.pop()); save(); render(); }
   else if (b.id === "add") {
@@ -109,9 +124,13 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.id === "group") change(() => state.current = +t.value);
-  else if (t.id === "tFirst" || t.id === "tExtra") change(() => {
-    state.times = { first: Math.max(.5, +$("tFirst").value || 3), extra: Math.max(0, +$("tExtra").value || 0) };
-  });
   else if (t.dataset.i !== undefined) change(() => counts()[t.dataset.i] = Math.max(0, Math.floor(+t.value || 0)));
 });
 render();
+
+$("refresh").addEventListener("click", async () => {
+  const b = $("refresh"); b.disabled = true; b.textContent = "Aggiorno…";
+  // Scarica di nuovo i file dal sito saltando la cache del browser. I dati salvati non vengono toccati.
+  try { await Promise.all(["./","index.html","style.css","app.js","logic.js"].map(u => fetch(u, { cache: "reload" }))); } catch (_) {}
+  location.reload();
+});
