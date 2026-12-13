@@ -11,6 +11,8 @@ Applicazione web per cercare più in fretta i pezzi di un puzzle nelle zone di c
 I dati restano nel browser del dispositivo. Non vengono sincronizzati.
 
 ## Calcolo
+L'app ordina i pezzi per probabilità di entrare per ogni secondo speso. I tempi si regolano nella sezione "Tempi di prova".
+
 L'app considera ugualmente probabile ogni combinazione compatibile di pezzo e orientamento. La probabilità di un singolo pezzo cresce quindi con il numero dei suoi orientamenti compatibili. La quantità disponibile incide solo sulla probabilità dell'intero gruppo.
 
 ## Limiti

@@ -1,18 +1,36 @@
 // Logica pura. Un pezzo è una stringa di 4 lati [alto, destra, basso, sinistra], M o F.
 const TYPES = ["FFFF","MFFF","MMFF","MFMF","MMMF","MMMM"];
 const turn = (p, n) => p.slice(n) + p.slice(0, n);
-// Tutti gli orientamenti fisici, anche quelli che hanno lo stesso profilo schematico.
+// Tutte e quattro le rotazioni che rispettano i vincoli, ripetizioni comprese.
 function placements(type, req) {
   return [0,1,2,3].map(n => turn(type, n)).filter(p => req.every((r, i) => !r || p[i] === r));
 }
-// Ipotesi: ogni coppia (pezzo, orientamento) compatibile è ugualmente probabile.
-function rank(counts, req) {
+// Probabilità: ogni rotazione compatibile di ogni pezzo è ugualmente probabile, quindi un pezzo vale m
+// (le rotazioni compatibili, ripetizioni comprese). Costo: si provano solo le rotazioni diverse (d).
+// Ordine: massima probabilità per secondo speso (regola p/c, ottimale per ricerche in sequenza).
+function rank(counts, req, times = { first: 3, extra: 2 }) {
   const rows = TYPES.map((type, i) => {
     const pl = placements(type, req);
-    return { type, i, count: counts[i] || 0, pl, m: pl.length };
+    const distinct = [...new Set(pl)];
+    return { type, i, count: counts[i] || 0, m: pl.length, distinct, d: distinct.length };
   }).filter(r => r.m && r.count);
   const weight = rows.reduce((s, r) => s + r.count * r.m, 0);
-  rows.forEach(r => { r.share = r.count * r.m / weight; r.each = r.m / weight; });
-  return rows.sort((a, b) => b.m - a.m || b.count - a.count);
+  rows.forEach(r => {
+    r.each = r.m / weight;                       // probabilità di un singolo pezzo
+    r.share = r.each * r.count;                  // probabilità dell'intera categoria
+    r.cost = times.first + (r.d - 1) * times.extra; // secondi per provare un pezzo
+    r.eff = r.each / r.cost;
+  });
+  return rows.sort((a, b) => b.eff - a.eff || b.count - a.count);
 }
-if (typeof module !== "undefined") module.exports = { TYPES, turn, placements, rank };
+// Secondi attesi per trovare il pezzo seguendo l'ordine dato.
+function expectedTime(rows) {
+  let done = 0, e = 0;
+  rows.forEach(r => {
+    e += r.share * done + r.each * r.cost * r.count * (r.count + 1) / 2;
+    done += r.count * r.cost;
+  });
+  return e;
+}
+const byGroupProbability = rows => [...rows].sort((a, b) => b.share - a.share);
+if (typeof module !== "undefined") module.exports = { TYPES, turn, placements, rank, expectedTime, byGroupProbability };

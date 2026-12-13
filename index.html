@@ -34,7 +34,11 @@
     <h2>Cosa provare</h2>
     <p id="summary" class="hint"></p>
     <div id="results" aria-live="polite"></div>
-    <p class="hint">Prova prima le categorie che entrano in più orientamenti. Le percentuali sono stime basate sulla sola geometria.</p>
+    <p class="hint">L'ordine premia i pezzi con più probabilità di entrare per ogni secondo speso, quindi i pezzi simmetrici da provare in una sola rotazione salgono in classifica. Le percentuali sono stime basate sulla sola geometria.</p>
+    <details class="times"><summary>Tempi di prova</summary>
+      <label>Secondi per prendere e provare un pezzo <input id="tFirst" type="number" min="0.5" step="0.5" inputmode="decimal"></label>
+      <label>Secondi per ogni rotazione in più <input id="tExtra" type="number" min="0" step="0.5" inputmode="decimal"></label>
+    </details>
   </section>
   <section>
     <h2>Pezzi rimasti</h2>

@@ -69,15 +69,21 @@ function render() {
   const total = TYPES.reduce((s,_,i) => s + counts()[i], 0);
   $("total").textContent = `${total} pezzi rimasti · ${g.found} trovati`;
 
-  const rows = rank(counts(), state.sides);
+  const times = state.times = state.times || { first: 3, extra: 2 };
+  $("tFirst").value = times.first; $("tExtra").value = times.extra;
+  const rows = rank(counts(), state.sides, times);
   const cand = rows.reduce((s,r) => s + r.count, 0);
-  $("summary").textContent = rows.length ? `${cand} candidati su ${total} pezzi` : "";
+  const fmt = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s/60)} min`;
+  const best = expectedTime(rows), plain = expectedTime(byGroupProbability(rows));
+  $("summary").textContent = !rows.length ? "" :
+    `${cand} candidati su ${total} pezzi. Tempo medio stimato ${fmt(best)}` +
+    (plain > best * 1.05 ? `, contro ${fmt(plain)} se provassi prima le categorie più numerose.` : ".");
   $("results").innerHTML = rows.length ? rows.map((r,n) => `
     <article class="result">
       <span class="rank">${n+1}</span>
       <div class="info"><div class="name">${label(r.type)}</div>
-        <div class="turns">${r.pl.map(p => icon(p,"small")).join("")}</div>
-        <div class="meta">${r.count} pezzi · ${r.m} ${r.m === 1 ? "orientamento" : "orientamenti"} · ${num(r.each)} a pezzo · ${num(r.share)} il gruppo</div></div>
+        <div class="turns">${r.distinct.map(p => icon(p,"small")).join("")}</div>
+        <div class="meta">${r.count} pezzi · ${r.d} ${r.d === 1 ? "rotazione da provare" : "rotazioni da provare"} · ${num(r.each)} a pezzo · ${num(r.share)} la categoria</div></div>
       <button class="found" data-found="${r.i}">Trovato</button>
     </article>`).join("")
     : `<p class="empty">${total ? "Nessun pezzo disponibile è compatibile. Controlla i lati o l'inventario." : "Inserisci le quantità dei pezzi nella sezione in basso."}</p>`;
@@ -104,6 +110,9 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.id === "group") change(() => state.current = +t.value);
+  else if (t.id === "tFirst" || t.id === "tExtra") change(() => {
+    state.times = { first: Math.max(.5, +$("tFirst").value || 3), extra: Math.max(0, +$("tExtra").value || 0) };
+  });
   else if (t.dataset.i !== undefined) change(() => counts()[t.dataset.i] = Math.max(0, Math.floor(+t.value || 0)));
 });
 render();
