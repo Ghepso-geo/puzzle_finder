@@ -1,219 +1,109 @@
-// Puzzle Finder — applicazione statica, senza framework o installazione.
-const STORAGE_KEY = "puzzle-finder-v1";
-const SIDES = ["Alto", "Destra", "Basso", "Sinistra"];
-const CATEGORIES = [
-  { id: "ffff", name: "4 femmine", pattern: "FFFF", description: "Quattro incavi" },
-  { id: "mfff", name: "1 maschio", pattern: "MFFF", description: "Una linguetta, tre incavi" },
-  { id: "mmff-adj", name: "2 maschi adiacenti", pattern: "MMFF", description: "Due linguette vicine" },
-  { id: "mfmf", name: "2 maschi opposti", pattern: "MFMF", description: "Due linguette opposte" },
-  { id: "mmmf", name: "3 maschi", pattern: "MMMF", description: "Tre linguette, un incavo" },
-  { id: "mmmm", name: "4 maschi", pattern: "MMMM", description: "Quattro linguette" }
-];
+const KEY = "puzzle-finder-v2", OLD = "puzzle-finder-v1";
+const $ = id => document.getElementById(id);
+const zeros = () => Array(6).fill(0);
+const newGroup = name => ({ name, counts: zeros(), found: 0 });
+let undo = [];
+let state = load();
 
-const defaultState = () => ({ sides: ["", "", "", ""], counts: [0,0,0,0,0,0] });
-let state = loadState();
-
-function loadState() {
+function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && Array.isArray(saved.sides) && Array.isArray(saved.counts)) {
-      return {
-        sides: Array.from({length:4}, (_,i) => ["","M","F"].includes(saved.sides[i]) ? saved.sides[i] : ""),
-        counts: CATEGORIES.map((_,i) => Math.max(0, Math.floor(Number(saved.counts[i]) || 0)))
-      };
-    }
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.groups && s.groups[s.current]) return s;
   } catch (_) {}
-  return defaultState();
+  const s = { current: 0, sides: ["","","",""], groups: [newGroup("Sezione 1")] };
+  try { // recupera i contatori della prima versione
+    const o = JSON.parse(localStorage.getItem(OLD));
+    if (o) o.counts.forEach((n, i) => s.groups[0].counts[i] = n);
+  } catch (_) {}
+  return s;
 }
-function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
+function change(fn) {
+  undo.push(JSON.stringify(state)); if (undo.length > 50) undo.shift();
+  fn(); save(); render();
 }
-function rotate(pattern) { return pattern.slice(1) + pattern[0]; }
-function uniqueRotations(pattern) {
-  const values = [];
-  let p = pattern;
-  for (let i=0; i<4; i++) { if (!values.includes(p)) values.push(p); p = rotate(p); }
-  return values;
+const group = () => state.groups[state.current];
+const counts = () => group().counts;
+// Profilo con curve: linguetta tonda con collo stretto.
+function path(p, w, h) {
+  const c = [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]], k = Math.min(w,h);
+  let d = `M${c[0]}`;
+  for (let i = 0; i < 4; i++) {
+    const a = c[i], b = c[(i+1)%4], len = Math.hypot(b[0]-a[0], b[1]-a[1]);
+    const t = [(b[0]-a[0])/len, (b[1]-a[1])/len], n = [t[1], -t[0]];
+    const s = p[i] === "M" ? 1 : p[i] === "F" ? -1 : 0;
+    const at = (u, v) => [0,1].map(j => (a[j] + t[j]*(len/2 + u*k) + n[j]*v*k*s).toFixed(1)).join(",");
+    if (s) d += ` L${at(-.11,0)} C${at(-.06,.04)} ${at(-.09,.07)} ${at(-.13,.11)}`
+      + ` C${at(-.19,.21)} ${at(-.09,.27)} ${at(0,.27)} C${at(.09,.27)} ${at(.19,.21)} ${at(.13,.11)}`
+      + ` C${at(.09,.07)} ${at(.06,.04)} ${at(.11,0)}`;
+    d += ` L${b}`;
+  }
+  return d + "Z";
 }
-function compatibleOrientations(pattern, requirements) {
-  return uniqueRotations(pattern).filter(orientation =>
-    requirements.every((required, side) => !required || orientation[side] === required)
-  );
-}
+const icon = (p, cls = "") =>
+  `<svg class="piece ${cls}" viewBox="-55 -55 110 110" aria-hidden="true"><path d="${path(p,60,60)}"/></svg>`;
+const NAMES = { FFFF:"4 femmine", MFFF:"1 maschio", MMFF:"2 maschi vicini", MFMF:"2 maschi opposti", MMMF:"3 maschi", MMMM:"4 maschi" };
+const label = type => NAMES[type];
+const num = x => (x*100).toFixed(1).replace(".", ",") + "%";
 
-// Disegna veri profili da puzzle: linguetta sporgente (M), incavo (F), lato piatto (*).
-// Le forme sono volutamente stilizzate ma il bordo è continuo, non usa pallini/simboli.
-function piecePath(pattern, cx=50, cy=50, half=34, tab=13, neck=8) {
-  const sides = pattern.split("");
-  const points = [];
-  const add = (x,y) => points.push([x,y]);
-  const top = (kind) => {
-    if (kind === "M") {
-      add(cx-half,cy-half); add(cx-neck,cy-half);
-      add(cx-neck,cy-half-tab*.38); add(cx-neck*.65,cy-half-tab*.72);
-      add(cx-neck*.35,cy-half-tab); add(cx+neck*.35,cy-half-tab);
-      add(cx+neck*.65,cy-half-tab*.72); add(cx+neck,cy-half-tab*.38);
-      add(cx+neck,cy-half); add(cx+half,cy-half);
-    } else if (kind === "F") {
-      add(cx-half,cy-half); add(cx-neck,cy-half);
-      add(cx-neck,cy-half+tab*.38); add(cx-neck*.65,cy-half+tab*.72);
-      add(cx-neck*.35,cy-half+tab); add(cx+neck*.35,cy-half+tab);
-      add(cx+neck*.65,cy-half+tab*.72); add(cx+neck,cy-half+tab*.38);
-      add(cx+neck,cy-half); add(cx+half,cy-half);
-    } else { add(cx-half,cy-half); add(cx+half,cy-half); }
-  };
-  const right = (kind) => {
-    if (kind === "M") {
-      add(cx+half,cy-half); add(cx+half,cy-neck); add(cx+half+tab*.38,cy-neck);
-      add(cx+half+tab*.72,cy-neck*.65); add(cx+half+tab,cy-neck*.35);
-      add(cx+half+tab,cy+neck*.35); add(cx+half+tab*.72,cy+neck*.65);
-      add(cx+half+tab*.38,cy+neck); add(cx+half,cy+neck); add(cx+half,cy+half);
-    } else if (kind === "F") {
-      add(cx+half,cy-half); add(cx+half,cy-neck); add(cx+half-tab*.38,cy-neck);
-      add(cx+half-tab*.72,cy-neck*.65); add(cx+half-tab,cy-neck*.35);
-      add(cx+half-tab,cy+neck*.35); add(cx+half-tab*.72,cy+neck*.65);
-      add(cx+half-tab*.38,cy+neck); add(cx+half,cy+neck); add(cx+half,cy+half);
-    } else { add(cx+half,cy-half); add(cx+half,cy+half); }
-  };
-  const bottom = (kind) => {
-    if (kind === "M") {
-      add(cx+half,cy+half); add(cx+neck,cy+half); add(cx+neck,cy+half+tab*.38);
-      add(cx+neck*.65,cy+half+tab*.72); add(cx+neck*.35,cy+half+tab);
-      add(cx-neck*.35,cy+half+tab); add(cx-neck*.65,cy+half+tab*.72);
-      add(cx-neck,cy+half+tab*.38); add(cx-neck,cy+half); add(cx-half,cy+half);
-    } else if (kind === "F") {
-      add(cx+half,cy+half); add(cx+neck,cy+half); add(cx+neck,cy+half-tab*.38);
-      add(cx+neck*.65,cy+half-tab*.72); add(cx+neck*.35,cy+half-tab);
-      add(cx-neck*.35,cy+half-tab); add(cx-neck*.65,cy+half-tab*.72);
-      add(cx-neck,cy+half-tab*.38); add(cx-neck,cy+half); add(cx-half,cy+half);
-    } else { add(cx+half,cy+half); add(cx-half,cy+half); }
-  };
-  const left = (kind) => {
-    if (kind === "M") {
-      add(cx-half,cy+half); add(cx-half,cy+neck); add(cx-half-tab*.38,cy+neck);
-      add(cx-half-tab*.72,cy+neck*.65); add(cx-half-tab,cy+neck*.35);
-      add(cx-half-tab,cy-neck*.35); add(cx-half-tab*.72,cy-neck*.65);
-      add(cx-half-tab*.38,cy-neck); add(cx-half,cy-neck); add(cx-half,cy-half);
-    } else if (kind === "F") {
-      add(cx-half,cy+half); add(cx-half,cy+neck); add(cx-half+tab*.38,cy+neck);
-      add(cx-half+tab*.72,cy+neck*.65); add(cx-half+tab,cy+neck*.35);
-      add(cx-half+tab,cy-neck*.35); add(cx-half+tab*.72,cy-neck*.65);
-      add(cx-half+tab*.38,cy-neck); add(cx-half,cy-neck); add(cx-half,cy-half);
-    } else { add(cx-half,cy+half); add(cx-half,cy-half); }
-  };
-  top(sides[0]); right(sides[1]); bottom(sides[2]); left(sides[3]);
-  return "M " + points.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" L ") + " Z";
-}
+function render() {
+  const g = group(), names = ["Alto","Destra","Basso","Sinistra"];
+  $("group").innerHTML = state.groups.map((x,i) => `<option value="${i}">${x.name.replace(/[<&"]/g,"")}</option>`).join("");
+  $("group").value = state.current;
+  $("undo").disabled = !undo.length;
 
-function renderTarget() {
-  const target = document.getElementById("targetPath");
-  // Lo spazio è il negativo del pezzo cercato: il tipo di incastro richiesto
-  // è quello complementare al bordo del pezzo già montato. In questa UI si
-  // inserisce direttamente il tipo richiesto sul pezzo da trovare.
-  const path = piecePath(state.sides.map(x => x || "*").join(""), 110, 110, 62, 22, 14);
-  target.setAttribute("d", path);
-  state.sides.forEach((value, i) => {
-    const button = document.querySelector(`[data-side="${i}"]`);
-    const label = document.getElementById(`sideLabel${i}`);
-    button.dataset.value = value;
-    label.textContent = value === "M" ? "Maschio richiesto" : value === "F" ? "Femmina richiesta" : "Libero";
+  $("targetPath").setAttribute("d", path(state.sides.map(x => x || "*").join(""), 102, 102));
+  document.querySelectorAll("[data-side]").forEach(b => {
+    const v = state.sides[b.dataset.side];
+    b.dataset.value = v;
+    b.innerHTML = `<small>${names[b.dataset.side]}</small><b>${v === "M" ? "Maschio" : v === "F" ? "Femmina" : "Libero"}</b>`;
   });
-}
-function renderPieceIcon(pattern) {
-  const path = piecePath(pattern, 50, 50, 29, 12, 8);
-  return `<svg class="piece-icon" viewBox="0 0 100 100" aria-hidden="true"><path d="${path}" fill="#e8d2a9" stroke="#876b43" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
-}
-function renderInventory() {
-  const container = document.getElementById("inventory");
-  container.innerHTML = CATEGORIES.map((category, i) => `
-    <article class="inventory-card">
-      ${renderPieceIcon(category.pattern)}
-      <div><div class="piece-name">${category.name}</div><div class="piece-code">${category.pattern.split("").join(" · ")}</div></div>
+
+  $("inventory").innerHTML = TYPES.map((t,i) => `
+    <article class="card">${icon(t)}<div class="name">${label(t)}</div>
       <div class="counter">
-        <button type="button" data-count="${i}" data-delta="-1" aria-label="Diminuisci ${category.name}" ${state.counts[i] === 0 ? "disabled" : ""}>−</button>
-        <input type="number" min="0" step="1" inputmode="numeric" value="${state.counts[i]}" data-input="${i}" aria-label="Quantità ${category.name}">
-        <button type="button" data-count="${i}" data-delta="1" aria-label="Aumenta ${category.name}">+</button>
-      </div>
-    </article>
-  `).join("");
-  document.getElementById("inventoryTotal").textContent = `${state.counts.reduce((a,b)=>a+b,0)} pezzi`;
-}
-function renderResults() {
-  const resultsEl = document.getElementById("results");
-  if (state.sides.every(v => !v)) {
-    resultsEl.innerHTML = `<div class="empty-state">Seleziona almeno un lato per iniziare. Poi inserisci le quantità disponibili per ottenere la graduatoria.</div>`;
-    return;
-  }
-  const compatible = CATEGORIES.map((category, i) => {
-    const orientations = compatibleOrientations(category.pattern, state.sides);
-    return { ...category, count: state.counts[i], orientations };
-  }).filter(item => item.count > 0 && item.orientations.length > 0)
-    .sort((a,b) => b.count - a.count || b.orientations.length - a.orientations.length);
-  if (!compatible.length) {
-    resultsEl.innerHTML = `<div class="empty-state">Nessuna categoria disponibile è compatibile con i vincoli selezionati. Controlla i lati o aggiorna l'inventario.</div>`;
-    return;
-  }
-  const totalCompatible = compatible.reduce((sum, item) => sum + item.count, 0);
-  resultsEl.innerHTML = compatible.map((item, index) => {
-    const share = item.count / totalCompatible * 100;
-    return `<article class="result-card">
-      <div class="result-top"><div class="result-title"><span class="rank">${index+1}</span>${item.name}</div><span class="share">${share.toFixed(1).replace(".", ",")}%</span></div>
-      <div class="result-meta"><span>${item.count} pezzi disponibili</span><span>${item.orientations.length} orientamenti compatibili</span></div>
-      <div class="bar"><span style="width:${share}%"></span></div>
-    </article>`;
-  }).join("");
-}
-function render() { renderTarget(); renderInventory(); renderResults(); }
+        <button data-i="${i}" data-d="-1" aria-label="Togli" ${counts()[i] ? "" : "disabled"}>−</button>
+        <input data-i="${i}" type="number" min="0" inputmode="numeric" value="${counts()[i]}" aria-label="${label(t)}">
+        <button data-i="${i}" data-d="1" aria-label="Aggiungi">+</button>
+      </div></article>`).join("");
+  const total = TYPES.reduce((s,_,i) => s + counts()[i], 0);
+  $("total").textContent = `${total} pezzi rimasti · ${g.found} trovati`;
 
-document.querySelectorAll(".side-control").forEach(button => {
-  button.addEventListener("click", () => {
-    const index = Number(button.dataset.side);
-    const current = state.sides[index];
-    state.sides[index] = current === "" ? "M" : current === "M" ? "F" : "";
-    saveState(); render();
+  const rows = rank(counts(), state.sides);
+  const cand = rows.reduce((s,r) => s + r.count, 0);
+  $("summary").textContent = rows.length ? `${cand} candidati su ${total} pezzi` : "";
+  $("results").innerHTML = rows.length ? rows.map((r,n) => `
+    <article class="result">
+      <span class="rank">${n+1}</span>
+      <div class="info"><div class="name">${label(r.type)}</div>
+        <div class="turns">${r.pl.map(p => icon(p,"small")).join("")}</div>
+        <div class="meta">${r.count} pezzi · ${r.m} ${r.m === 1 ? "orientamento" : "orientamenti"} · ${num(r.each)} a pezzo · ${num(r.share)} il gruppo</div></div>
+      <button class="found" data-found="${r.i}">Trovato</button>
+    </article>`).join("")
+    : `<p class="empty">${total ? "Nessun pezzo disponibile è compatibile. Controlla i lati o l'inventario." : "Inserisci le quantità dei pezzi nella sezione in basso."}</p>`;
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.side !== undefined) change(() => {
+    const v = state.sides[d.side];
+    state.sides[d.side] = v === "" ? "M" : v === "M" ? "F" : "";
   });
-});
-document.getElementById("clearSides").addEventListener("click", () => {
-  state.sides = ["","","",""]; saveState(); render();
-});
-document.getElementById("inventory").addEventListener("click", event => {
-  const button = event.target.closest("button[data-count]");
-  if (!button) return;
-  const index = Number(button.dataset.count);
-  const delta = Number(button.dataset.delta);
-  state.counts[index] = Math.max(0, state.counts[index] + delta);
-  saveState(); render();
-});
-// L'utente può digitare direttamente quantità grandi (es. 100) senza
-// dover premere ripetutamente il pulsante +. Aggiorniamo i risultati
-// mentre scrive, senza ridisegnare il campo e perdere il cursore.
-document.getElementById("inventory").addEventListener("input", event => {
-  const input = event.target.closest("input[data-input]");
-  if (!input) return;
-  const index = Number(input.dataset.input);
-  const typed = input.value;
-  if (typed === "") {
-    state.counts[index] = 0;
-  } else {
-    const value = Number(typed);
-    if (Number.isFinite(value) && value >= 0) {
-      state.counts[index] = Math.floor(value);
-    }
+  else if (d.d) change(() => counts()[d.i] = Math.max(0, counts()[d.i] + +d.d));
+  else if (d.found !== undefined) change(() => { counts()[d.found]--; group().found++; state.sides = ["","","",""]; });
+  else if (b.id === "clear") change(() => state.sides = ["","","",""]);
+  else if (b.id === "undo" && undo.length) { state = JSON.parse(undo.pop()); save(); render(); }
+  else if (b.id === "add") {
+    const name = prompt("Nome della nuova sezione", `Sezione ${state.groups.length+1}`);
+    if (name) change(() => { state.groups.push(newGroup(name)); state.current = state.groups.length-1; });
   }
-  saveState();
-  document.getElementById("inventoryTotal").textContent = `${state.counts.reduce((a,b)=>a+b,0)} pezzi`;
-  renderResults();
+  else if (b.id === "remove" && state.groups.length > 1 && confirm(`Elimino "${group().name}"?`))
+    change(() => { state.groups.splice(state.current,1); state.current = 0; });
 });
-document.getElementById("inventory").addEventListener("change", event => {
-  const input = event.target.closest("input[data-input]");
-  if (!input) return;
-  const index = Number(input.dataset.input);
-  state.counts[index] = Math.max(0, Math.floor(Number(input.value) || 0));
-  saveState();
-  render();
-});
-document.getElementById("resetAll").addEventListener("click", () => {
-  if (!confirm("Vuoi azzerare vincoli e inventario?")) return;
-  state = defaultState(); saveState(); render();
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "group") change(() => state.current = +t.value);
+  else if (t.dataset.i !== undefined) change(() => counts()[t.dataset.i] = Math.max(0, Math.floor(+t.value || 0)));
 });
 render();
