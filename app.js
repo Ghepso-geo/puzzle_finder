@@ -82,8 +82,8 @@ function render() {
     <article class="result">
       <span class="rank">${n+1}</span>
       <div class="info"><div class="name">${label(r.type)}</div>
-        <div class="turns">${r.distinct.map(p => icon(p,"small")).join("")}</div>
-        <div class="meta">${r.count} pezzi · ${r.d} ${r.d === 1 ? "rotazione da provare" : "rotazioni da provare"} · ${num(r.each)} a pezzo · ${num(r.share)} la categoria</div></div>
+        <div class="turns">${r.pl.map(p => icon(p,"small")).join("")}</div>
+        <div class="meta">${r.count} pezzi · ${r.m} ${r.m === 1 ? "rotazione da provare" : "rotazioni da provare"} · ${num(r.each)} a pezzo · ${num(r.share)} la categoria</div></div>
       <button class="found" data-found="${r.i}">Trovato</button>
     </article>`).join("")
     : `<p class="empty">${total ? "Nessun pezzo disponibile è compatibile. Controlla i lati o l'inventario." : "Inserisci le quantità dei pezzi nella sezione in basso."}</p>`;
