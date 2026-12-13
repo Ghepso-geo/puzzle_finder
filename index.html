@@ -1,91 +1,48 @@
 <!doctype html>
 <html lang="it">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f1e8">
-  <title>Puzzle Finder — Ultima Cena</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f1e8">
+<title>Puzzle Finder</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <p class="eyebrow">CLEMENTONI · THE LAST SUPPER</p>
-      <h1>Puzzle Finder</h1>
-      <p class="subtitle">Un aiuto geometrico per trovare i pezzi nella zona nera.</p>
+<header>
+  <h1>Puzzle Finder</h1>
+  <button id="undo">↶ Annulla</button>
+</header>
+<main>
+  <section class="bar">
+    <select id="group" aria-label="Sezione"></select>
+    <button id="add" aria-label="Nuova sezione">+</button>
+    <button id="remove" aria-label="Elimina sezione">🗑</button>
+  </section>
+  <section>
+    <h2>Lo spazio da riempire</h2>
+    <p class="hint">Indica come deve essere il pezzo che cerchi. Tocca un lato per cambiarlo.</p>
+    <div class="editor">
+      <button data-side="0" class="top"></button>
+      <button data-side="3" class="left"></button>
+      <svg viewBox="-85 -85 170 170" role="img" aria-label="Sagoma del pezzo cercato"><path id="targetPath"/></svg>
+      <button data-side="1" class="right"></button>
+      <button data-side="2" class="bottom"></button>
     </div>
-    <button id="resetAll" class="button button-quiet" type="button">Azzera tutto</button>
-  </header>
-
-  <main>
-    <section class="panel">
-      <div class="section-heading">
-        <div><span class="step">01</span><h2>Descrivi lo spazio vuoto</h2></div>
-        <p>Tocca i lati per indicare quale incastro deve avere il pezzo che cerchi.</p>
-      </div>
-      <div class="space-layout">
-        <div class="space-editor" aria-label="Selettore dei quattro lati">
-          <button class="side-control" data-side="0" type="button">
-            <span class="side-name">ALTO</span><span class="side-state" id="sideLabel0">Libero</span>
-          </button>
-          <div class="middle-row">
-            <button class="side-control vertical" data-side="3" type="button">
-              <span class="side-name">SINISTRA</span><span class="side-state" id="sideLabel3">Libero</span>
-            </button>
-            <div class="target-piece-wrap">
-              <svg id="targetPiece" viewBox="0 0 220 220" role="img" aria-label="Sagoma dello spazio da riempire">
-                <path id="targetPath" d="" />
-                <text x="110" y="112" text-anchor="middle" class="target-center">SPAZIO</text>
-              </svg>
-            </div>
-            <button class="side-control vertical" data-side="1" type="button">
-              <span class="side-name">DESTRA</span><span class="side-state" id="sideLabel1">Libero</span>
-            </button>
-          </div>
-          <button class="side-control" data-side="2" type="button">
-            <span class="side-name">BASSO</span><span class="side-state" id="sideLabel2">Libero</span>
-          </button>
-        </div>
-        <div class="legend">
-          <p><span class="legend-shape male-shape"></span><span><b>Maschio richiesto</b><small>Il pezzo da trovare deve avere una linguetta sporgente.</small></span></p>
-          <p><span class="legend-shape female-shape"></span><span><b>Femmina richiesta</b><small>Il pezzo da trovare deve avere un incavo.</small></span></p>
-          <p><span class="legend-shape free-shape"></span><span><b>Libero</b><small>Quel lato non aggiunge un vincolo.</small></span></p>
-          <p class="hint">Ogni tocco cambia lo stato: libero → maschio → femmina → libero. Le rotazioni del pezzo sono considerate automaticamente.</p>
-        </div>
-      </div>
-      <div class="panel-actions"><button id="clearSides" class="button button-outline" type="button">Azzera i lati</button></div>
-    </section>
-
-    <section class="panel">
-      <div class="section-heading">
-        <div><span class="step">02</span><h2>Quanti pezzi hai ancora?</h2></div>
-        <p>Scrivi direttamente il numero nel riquadro di ciascuna categoria, oppure usa + e − per correggerlo. I dati vengono salvati automaticamente su questo dispositivo.</p>
-      </div>
-      <div id="inventory" class="inventory-grid"></div>
-      <div class="inventory-footer">
-        <span>Totale inventario censito</span><strong id="inventoryTotal">0 pezzi</strong>
-      </div>
-    </section>
-
-    <section class="panel results-panel">
-      <div class="section-heading">
-        <div><span class="step">03</span><h2>Ordine di ricerca</h2></div>
-        <p>Le categorie compatibili sono ordinate in base al numero di pezzi disponibili.</p>
-      </div>
-      <div id="results" class="results-list" aria-live="polite">
-        <div class="empty-state">Seleziona almeno un lato e inserisci le quantità disponibili per ottenere una graduatoria.</div>
-      </div>
-      <div class="method-note">
-        <b>Come leggere il risultato</b>
-        <p>La quota indica la percentuale di ciascuna categoria sul totale dei pezzi appartenenti alle categorie compatibili. Non è la probabilità che un singolo pezzo sia quello corretto. Il calcolo considera i quattro lati e tutte le rotazioni a 90°.</p>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <p>Puzzle Finder · Prototipo indipendente per uso personale. Le categorie sono una classificazione geometrica semplificata dei pezzi interni.</p>
-  </footer>
-
-  <script src="app.js"></script>
+    <button id="clear">Azzera i lati</button>
+  </section>
+  <section>
+    <h2>Cosa provare</h2>
+    <p id="summary" class="hint"></p>
+    <div id="results" aria-live="polite"></div>
+    <p class="hint">Prova prima le categorie che entrano in più orientamenti. Le percentuali sono stime basate sulla sola geometria.</p>
+  </section>
+  <section>
+    <h2>Pezzi rimasti</h2>
+    <p id="total" class="hint"></p>
+    <div id="inventory"></div>
+  </section>
+</main>
+<script src="logic.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
