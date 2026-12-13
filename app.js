@@ -73,17 +73,16 @@ function render() {
   $("tFirst").value = times.first; $("tExtra").value = times.extra;
   const rows = rank(counts(), state.sides, times);
   const cand = rows.reduce((s,r) => s + r.count, 0);
-  const fmt = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s/60)} min`;
-  const best = expectedTime(rows), plain = expectedTime(byGroupProbability(rows));
-  $("summary").textContent = !rows.length ? "" :
-    `${cand} candidati su ${total} pezzi. Tempo medio stimato ${fmt(best)}` +
-    (plain > best * 1.05 ? `, contro ${fmt(plain)} se provassi prima le categorie più numerose.` : ".");
+  const fmt = s => s < 90 ? `${Math.round(s)} secondi` : `${Math.round(s/60)} minuti`;
+  // I tempi di prova (times) restano nel codice con valori predefiniti e non sono modificabili dall'utente.
+  $("summary").textContent = rows.length ? `${cand} candidati su ${total} pezzi` : "";
   $("results").innerHTML = rows.length ? rows.map((r,n) => `
     <article class="result">
       <span class="rank">${n+1}</span>
       <div class="info"><div class="name">${label(r.type)}</div>
         <div class="turns">${r.pl.map(p => icon(p,"small")).join("")}</div>
-        <div class="meta">${r.count} pezzi · ${r.m} ${r.m === 1 ? "rotazione da provare" : "rotazioni da provare"} · ${num(r.each)} a pezzo · ${num(r.share)} la categoria</div></div>
+        <div class="meta">${r.count} pezzi · ${r.m} ${r.m === 1 ? "rotazione da provare" : "rotazioni da provare"} · ${num(r.each)} a pezzo · ${num(r.share)} la categoria</div>
+        <div class="meta time">⏱ circa ${fmt(r.count * r.cost)} per provarli tutti</div></div>
       <button class="found" data-found="${r.i}">Trovato</button>
     </article>`).join("")
     : `<p class="empty">${total ? "Nessun pezzo disponibile è compatibile. Controlla i lati o l'inventario." : "Inserisci le quantità dei pezzi nella sezione in basso."}</p>`;
